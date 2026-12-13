@@ -1385,6 +1385,7 @@ mark {
 }
 
 :root[data-links='subtle'] .code-link {
+  border-bottom: 1px dotted var(--border-strong);
   border-bottom: 1px dotted color-mix(in srgb, currentColor 38%, transparent);
 }
 
@@ -1392,10 +1393,12 @@ mark {
   text-decoration: underline;
   text-decoration-style: solid;
   text-underline-offset: 3px;
+  text-decoration-color: var(--accent);
   text-decoration-color: color-mix(in srgb, var(--accent) 65%, transparent);
 }
 
 .code-link.is-import {
+  border-bottom: 1px dashed var(--accent);
   border-bottom: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
 }
 

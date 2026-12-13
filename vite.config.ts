@@ -1,17 +1,53 @@
 /// <reference types="vitest" />
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { devProject } from './scripts/devProjectPlugin.ts';
 import { siteProjects } from './scripts/siteProjectsPlugin.ts';
 
+/**
+ * Inlines the small built stylesheet directly into index.html during generateBundle
+ * (before VitePWA computes its precache manifest) so CSS can never 404, fail CORS,
+ * or desync from index.html across refreshes or service worker updates.
+ */
+function inlineCss(): Plugin {
+  let base = '/';
+  return {
+    name: 'codr-inline-css',
+    apply: 'build',
+    enforce: 'post',
+    configResolved(config) {
+      base = config.base;
+    },
+    generateBundle(_options, bundle) {
+      const htmlAsset = bundle['index.html'];
+      if (!htmlAsset || htmlAsset.type !== 'asset' || typeof htmlAsset.source !== 'string') return;
+      const linkRe = /<link\s+rel="stylesheet"[^>]*href="([^"]+\.css)"[^>]*>/g;
+      const removed: string[] = [];
+      htmlAsset.source = htmlAsset.source.replace(linkRe, (tag, href: string) => {
+        const key = href.startsWith(base) ? href.slice(base.length) : href.replace(/^\/+/, '');
+        const cssAsset = bundle[key];
+        if (!cssAsset || cssAsset.type !== 'asset') return tag;
+        const cssText = typeof cssAsset.source === 'string' ? cssAsset.source : Buffer.from(cssAsset.source).toString('utf8');
+        removed.push(key);
+        return `<style>${cssText}</style>`;
+      });
+      for (const key of removed) delete bundle[key];
+    },
+  };
+}
+
 export default defineConfig(({ command, isPreview }) => ({
   // GitHub Pages serves the app from /<repo>/. Override with BASE_PATH if needed.
   base: command === 'build' || isPreview ? (process.env.BASE_PATH ?? '/codr/') : '/',
+  build: {
+    cssTarget: ['safari15', 'chrome100'],
+  },
   plugins: [
     react(),
     devProject(),
     siteProjects(),
+    inlineCss(),
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',

@@ -119,12 +119,13 @@ const TreeItem = memo(function TreeItem({
   toggle: (p: string) => void;
   activePath?: string;
 }) {
+  const total = useMemo(() => (node.children ? countFiles(node) : 0), [node]);
+
   if (!node.children) {
     return <FileRow path={node.path} depth={depth} active={node.path === activePath} />;
   }
 
   const open = expanded.has(node.path);
-  const total = useMemo(() => countFiles(node), [node]);
 
   return (
     <li role="treeitem" aria-expanded={open}>
