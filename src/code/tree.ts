@@ -8,9 +8,32 @@ export interface TreeNode {
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 /**
- * Builds a VS Code-style sorted file tree (folders first, then files, natural alphabetical).
+ * Compacts single-child directory chains like VS Code's `explorer.compactFolders`:
+ * e.g. `com` -> `domain` -> `myapp` becomes a single directory node named `com/domain/myapp`
+ * with `path = "com/domain/myapp"`, so one tap opens the entire chain.
  */
-export function buildFileTree(paths: readonly string[]): TreeNode[] {
+function compactFolders(nodes: TreeNode[]): TreeNode[] {
+  return nodes.map((node) => {
+    if (!node.children) return node;
+    let cur = node;
+    let name = node.name;
+    while (cur.children && cur.children.length === 1 && cur.children[0].children) {
+      cur = cur.children[0];
+      name = `${name}/${cur.name}`;
+    }
+    return {
+      name,
+      path: cur.path,
+      children: compactFolders(cur.children!),
+    };
+  });
+}
+
+/**
+ * Builds a VS Code-style sorted file tree (folders first, then files, natural alphabetical)
+ * with single-child folder chains compacted (e.g. `com/domain/myapp`).
+ */
+export function buildFileTree(paths: readonly string[], compact = true): TreeNode[] {
   const root: TreeNode[] = [];
   const dirs = new Map<string, TreeNode>();
 
@@ -49,7 +72,7 @@ export function buildFileTree(paths: readonly string[]): TreeNode[] {
   };
 
   sortNodes(root);
-  return root;
+  return compact ? compactFolders(root) : root;
 }
 
 export function countFiles(node: TreeNode): number {

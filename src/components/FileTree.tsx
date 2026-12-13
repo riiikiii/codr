@@ -136,7 +136,16 @@ const TreeItem = memo(function TreeItem({
       >
         <Icon name="chevron" size={13} className={`chev ${open ? 'open' : ''}`} strokeWidth={2.2} />
         <Icon name={open ? 'folder-open' : 'folder'} size={15} className="ico folder-ico" />
-        <span className="label">{node.name}</span>
+        <span className="label">
+          {node.name.includes('/')
+            ? node.name.split('/').map((seg, idx) => (
+                <span key={`${seg}-${idx}`}>
+                  {idx > 0 && <span className="compact-sep">/</span>}
+                  {seg}
+                </span>
+              ))
+            : node.name}
+        </span>
         <span className="count">{total}</span>
       </button>
       {open && (

@@ -12,7 +12,7 @@ export interface Prefs {
 }
 
 const KEY = 'codr.prefs';
-export const FONT_SIZES = [12, 13, 14, 15, 16, 18, 20];
+export const FONT_SIZES = [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20];
 const DEFAULTS: Prefs = { theme: 'system', fontSize: 14, wordWrap: false, linkStyle: 'subtle' };
 const THEME_COLORS: Record<Theme, string> = {
   dark: '#141720',

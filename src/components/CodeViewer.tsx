@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { highlightCodeWithLinks, type HighlightedLine, type HighlightToken } from '../code/highlight.ts';
+import { isMarkdownPath } from '../code/markdown.ts';
 import { detectLanguage } from '../converter/languages.ts';
 import type { SymbolDef } from '../converter/types.ts';
 import { usePrefs } from '../state/prefs.ts';
@@ -7,10 +8,13 @@ import { useStore } from '../state/store.ts';
 import { getProjectFile, type StoredFile } from '../storage/db.ts';
 import { Breadcrumbs } from './Breadcrumbs.tsx';
 import { DefinitionPopover, type PopoverState } from './DefinitionPopover.tsx';
+import { MarkdownViewer } from './MarkdownViewer.tsx';
 
 const CHUNK_LINES = 60;
 
 export function CodeViewer({ projectId, path, active }: { projectId: string; path: string; active: boolean }) {
+  const isMarkdown = isMarkdownPath(path);
+  const [mdMode, setMdMode] = useState<'preview' | 'source'>('preview');
   const [file, setFile] = useState<StoredFile | null>(null);
   const [missing, setMissing] = useState(false);
   const [flashLine, setFlashLine] = useState<number | null>(null);
@@ -48,10 +52,17 @@ export function CodeViewer({ projectId, path, active }: { projectId: string; pat
     return out;
   }, [symbols, path]);
 
+  // Reset to rendered preview whenever opening a Markdown file (unless jumping to a specific line > 1)
+  useEffect(() => {
+    if (isMarkdown) {
+      setMdMode(jumpTarget && jumpTarget.path === path && jumpTarget.line > 1 ? 'source' : 'preview');
+    }
+  }, [path, isMarkdown, jumpTarget]);
+
   const highlightedLines = useMemo(() => {
-    if (!file) return [];
+    if (!file || (isMarkdown && mdMode === 'preview')) return [];
     return highlightCodeWithLinks(file.content, file.lang, file.links, fileDefs);
-  }, [file, fileDefs]);
+  }, [file, fileDefs, isMarkdown, mdMode]);
 
   const chunks = useMemo(() => {
     const out: HighlightedLine[][] = [];
@@ -160,36 +171,53 @@ export function CodeViewer({ projectId, path, active }: { projectId: string; pat
   }
 
   const langInfo = detectLanguage(path);
-  const gutterDigits = Math.max(3, String(highlightedLines.length).length);
+  const gutterDigits = Math.max(3, String(file.lines || highlightedLines.length).length);
+  const showRenderedMd = isMarkdown && mdMode === 'preview';
+
+  const mdToggle = isMarkdown ? (
+    <div className="md-mode-toggle" role="group" aria-label="Markdown view mode">
+      <button className={mdMode === 'preview' ? 'on' : ''} onClick={() => setMdMode('preview')}>
+        Preview
+      </button>
+      <button className={mdMode === 'source' ? 'on' : ''} onClick={() => setMdMode('source')}>
+        Source
+      </button>
+    </div>
+  ) : undefined;
 
   return (
     <div className="code-view">
       <Breadcrumbs
         path={path}
-        activeSymbol={activeSymbol}
+        activeSymbol={showRenderedMd ? undefined : activeSymbol}
         langLabel={langInfo.label}
-        lineCount={highlightedLines.length}
+        lineCount={file.lines || highlightedLines.length}
         linkCount={file.links.length}
+        rightAction={mdToggle}
       />
 
-      <div
-        className={`code-scroll ${wordWrap ? 'wrap' : 'nowrap'}`}
-        ref={scrollerRef}
-        style={{ '--gutter-ch': `${gutterDigits + 2}ch` } as React.CSSProperties}
-      >
-        <div className="code-lines" role="region" aria-label={path}>
-          {chunks.map((chunk, ci) => (
-            <CodeChunk
-              key={ci}
-              lines={chunk}
-              flashLine={flashLine}
-              bookmarkedLines={bookmarkedLines}
-              onLinkClick={handleLinkClick}
-              onToggleBookmark={handleLineBookmark}
-            />
-          ))}
+      {showRenderedMd ? (
+        <MarkdownViewer content={file.content} path={path} />
+      ) : (
+        <div
+          className={`code-scroll ${wordWrap ? 'wrap' : 'nowrap'}`}
+          ref={scrollerRef}
+          style={{ '--gutter-ch': `${gutterDigits + 2}ch` } as React.CSSProperties}
+        >
+          <div className="code-lines" role="region" aria-label={path}>
+            {chunks.map((chunk, ci) => (
+              <CodeChunk
+                key={ci}
+                lines={chunk}
+                flashLine={flashLine}
+                bookmarkedLines={bookmarkedLines}
+                onLinkClick={handleLinkClick}
+                onToggleBookmark={handleLineBookmark}
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {popover && <DefinitionPopover state={popover} onClose={() => setPopover(null)} />}
     </div>

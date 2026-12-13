@@ -31,8 +31,8 @@ export default defineConfig(({ command, isPreview }) => ({
         description: 'Offline-first iPad codebase explorer with syntax highlighting and clickable symbol navigation.',
         display: 'standalone',
         orientation: 'any',
-        background_color: '#0f1117',
-        theme_color: '#0f1117',
+        background_color: '#141720',
+        theme_color: '#141720',
         start_url: '.',
         scope: '.',
         icons: [
